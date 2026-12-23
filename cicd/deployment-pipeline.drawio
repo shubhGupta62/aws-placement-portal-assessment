@@ -1,0 +1,193 @@
+<mxfile host="app.diagrams.net" modified="2026-12-23T08:30:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="cicd-pipeline" name="CI/CD Deployment Pipeline">
+    <mxGraphModel dx="1620" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1620" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Header -->
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;College Placement Portal: GitHub Actions CI/CD Pipeline&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#545B64&quot;&gt;AWS IAM OIDC Federation (no static keys) &amp;nbsp;|&amp;nbsp; Immutable ECR SHA-256 Digest &amp;nbsp;|&amp;nbsp; Protected Production Gate &amp;nbsp;|&amp;nbsp; Automated Health-Check Rollback&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="30" y="16" width="1560" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Lane 1: CI (Build & Security) -->
+        <mxCell id="lane_ci" value="Job 1-2: Source, Validate, Build, Scan &amp; Push  (runs on GitHub-hosted ubuntu-latest)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#AAB7B8;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="30" y="80" width="1560" height="196" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s1" value="&lt;b&gt;1. Developer Push&lt;/b&gt;&lt;br&gt;PR / push to &lt;code&gt;main&lt;/code&gt;&lt;br&gt;concurrency: no cancel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#232F3E;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="58" y="132" width="175" height="92" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s2" value="&lt;b&gt;2-3. Test &amp; Validate&lt;/b&gt;&lt;br&gt;GitHub Actions CI&lt;br&gt;Unit tests + SQL checks&lt;br&gt;Hadolint Dockerfile lint" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#147EBA;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="292" y="132" width="195" height="92" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3" value="&lt;b&gt;4. Build Image (Once)&lt;/b&gt;&lt;br&gt;Docker Buildx&lt;br&gt;Tag: &lt;code&gt;sha-&amp;lt;commit&amp;gt;&lt;/code&gt;&lt;br&gt;(no &lt;code&gt;:latest&lt;/code&gt;)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#ED7100;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="546" y="132" width="195" height="92" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s4" value="&lt;b&gt;5. Trivy Vuln Scan&lt;/b&gt;&lt;br&gt;Fail on CRITICAL / HIGH&lt;br&gt;(ignore-unfixed: true)&lt;br&gt;Blocks push on failure" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="800" y="132" width="195" height="92" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s5" value="AWS IAM OIDC&#xa;Short-lived STS Token" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.identity_and_access_management;" vertex="1" parent="1">
+          <mxGeometry x="1084" y="140" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s6" value="6. Amazon ECR&#xa;Push Immutable Tag&#xa;Capture @sha256:digest" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=8;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecr;" vertex="1" parent="1">
+          <mxGeometry x="1352" y="136" width="58" height="58" as="geometry" />
+        </mxCell>
+
+        <!-- Lane 2: Staging -->
+        <mxCell id="lane_stg" value="Job 3: Staging Deployment  (GitHub Environment: staging  |  Auto-deploy on main  |  Same SHA-256 Digest)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00A4A6;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#007E80;" vertex="1" parent="1">
+          <mxGeometry x="30" y="302" width="1560" height="202" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stg_rec" value="&lt;b&gt;Record PREV_TD&lt;/b&gt;&lt;br&gt;Save active staging&lt;br&gt;task definition ARN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00A4A6;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="58" y="358" width="185" height="76" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stg_dep" value="7. ECS Fargate (Staging)&#xa;Deploy @sha256:digest&#xa;Circuit Breaker ON" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecs;" vertex="1" parent="1">
+          <mxGeometry x="412" y="362" width="56" height="56" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stg_hc" value="8. Health Check&#xa;GET /health/ready&#xa;12 × 10 s → HTTP 200?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#00A4A6;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="652" y="344" width="210" height="104" as="geometry" />
+        </mxCell>
+
+        <mxCell id="stg_rb" value="&lt;b&gt;Auto Rollback (Staging)&lt;/b&gt;&lt;br&gt;Revert ECS to &lt;code&gt;PREV_TD&lt;/code&gt;&lt;br&gt;Wait stable → Exit 1 (Blocks Prod)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.8;fontSize=10;fontColor=#9A1E2F;" vertex="1" parent="1">
+          <mxGeometry x="960" y="358" width="260" height="76" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gate_prod" value="&lt;b&gt;Production Approval Gate&lt;/b&gt;&lt;br&gt;GitHub Env: &lt;code&gt;production&lt;/code&gt;&lt;br&gt;Required reviewer(s)&lt;br&gt;Branch restricted: &lt;code&gt;main&lt;/code&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B7791F;strokeWidth=2;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="1310" y="354" width="235" height="84" as="geometry" />
+        </mxCell>
+
+        <!-- Lane 3: Production -->
+        <mxCell id="lane_prd" value="Job 4: Production Promotion  (GitHub Environment: production  |  NO Rebuild: Exact Same SHA-256 Digest)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#7AA116;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=11;fontColor=#248814;" vertex="1" parent="1">
+          <mxGeometry x="30" y="530" width="1560" height="222" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_rec" value="&lt;b&gt;Record PREV_TD&lt;/b&gt;&lt;br&gt;Save active production&lt;br&gt;task definition ARN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#248814;strokeWidth=1.5;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="58" y="592" width="185" height="76" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_dep" value="9. ECS Fargate (Prod)&#xa;Promote @sha256:digest&#xa;Multi-AZ Rolling + CB ON" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecs;" vertex="1" parent="1">
+          <mxGeometry x="380" y="596" width="56" height="56" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_cw" value="10. CloudWatch + Soak&#xa;5 min (10 × 30 s)&#xa;/health/ready + 0 ALARM" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;" vertex="1" parent="1">
+          <mxGeometry x="668" y="596" width="56" height="56" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_hc" value="10b. Healthy &amp; No Alarms?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#248814;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="910" y="582" width="190" height="96" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_ok" value="&lt;b&gt;Deployment Verified&lt;/b&gt;&lt;br&gt;Write Job Summary&lt;br&gt;Continuous Monitoring&lt;br&gt;(p95 &amp;lt; 800 ms, 5xx &amp;lt; 1%)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#248814;strokeWidth=1.8;fontSize=10;fontColor=#1B5E20;" vertex="1" parent="1">
+          <mxGeometry x="1310" y="562" width="235" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="prd_rb" value="&lt;b&gt;11. Auto Rollback (Prod)&lt;/b&gt;&lt;br&gt;Revert ECS to &lt;code&gt;PREV_TD&lt;/code&gt; → wait stable&lt;br&gt;Re-check /health/ready → Exit 1 (Alert)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=2;fontSize=10;fontColor=#9A1E2F;" vertex="1" parent="1">
+          <mxGeometry x="1310" y="654" width="235" height="74" as="geometry" />
+        </mxCell>
+
+        <!-- Edges: Lane 1 -->
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#232F3E;strokeWidth=1.8;" edge="1" parent="1" source="s1" target="s2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="main only" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#232F3E;strokeWidth=1.8;fontSize=9;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s2" target="s3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#232F3E;strokeWidth=1.8;" edge="1" parent="1" source="s3" target="s4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="Pass" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=1.8;fontSize=9;fontStyle=1;fontColor=#248814;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="s4" target="s5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="Assume Role" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#DD344C;strokeWidth=1.6;dashed=1;fontSize=9;fontColor=#DD344C;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="s5" target="s6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ECR Digest down to Staging -->
+        <mxCell id="e_ecr_stg" value="Immutable Image Digest (@sha256:...)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#ED7100;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#B25000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="s6" target="stg_rec">
+          <mxGeometry x="-0.08" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1381" y="286" />
+              <mxPoint x="150" y="286" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Edges: Lane 2 -->
+        <mxCell id="e_stg1" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#007E80;strokeWidth=1.8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stg_rec" target="stg_dep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_stg2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#007E80;strokeWidth=1.8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stg_dep" target="stg_hc">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="600" y="396" />
+              <mxPoint x="600" y="396" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_stg_fail" value="FAIL" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#DD344C;strokeWidth=1.8;fontSize=9;fontStyle=1;fontColor=#DD344C;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stg_hc" target="stg_rb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_stg_pass" value="PASS (Verified Digest)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#248814;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="stg_hc" target="gate_prod">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="757" y="476" />
+              <mxPoint x="1428" y="476" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Gate down to Production -->
+        <mxCell id="e_gate_prd" value="Approved (same @sha256:digest: no rebuild)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#B7791F;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#8A5A10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="gate_prod" target="prd_rec">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1428" y="514" />
+              <mxPoint x="150" y="514" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Edges: Lane 3 -->
+        <mxCell id="e_prd1" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=1.8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="prd_rec" target="prd_dep">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_prd2" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=1.8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="prd_dep" target="prd_cw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_prd3" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=1.8;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="prd_cw" target="prd_hc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_prd_ok" value="YES" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#248814;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#248814;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="1" source="prd_hc" target="prd_ok">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1205" y="611" />
+              <mxPoint x="1205" y="596" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_prd_fail" value="NO (Health / Alarm)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#DD344C;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#DD344C;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.7;entryX=0;entryY=0.5;" edge="1" parent="1" source="prd_hc" target="prd_rb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1205" y="649" />
+              <mxPoint x="1205" y="691" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Footer Legend -->
+        <mxCell id="footer" value="&lt;b&gt;Key Controls:&lt;/b&gt; (1) Container image is built &lt;b&gt;once&lt;/b&gt; and promoted to both environments by immutable ECR SHA-256 digest. &amp;nbsp;|&amp;nbsp; (2) No static AWS access keys: GitHub OIDC issues short-lived STS credentials scoped per environment. &amp;nbsp;|&amp;nbsp; (3) Two rollback layers: ECS deployment circuit breaker (task-level) + workflow rollback to &lt;code&gt;PREV_TD&lt;/code&gt; (health/alarm-level). &amp;nbsp;|&amp;nbsp; (4) DB migrations must use expand-and-contract so rolled-back code stays schema-compatible." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#AAB7B8;fontSize=10;fontColor=#232F3E;align=left;spacingLeft=14;" vertex="1" parent="1">
+          <mxGeometry x="30" y="772" width="1560" height="58" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

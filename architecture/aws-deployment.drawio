@@ -1,0 +1,406 @@
+<mxfile host="app.diagrams.net" modified="2026-12-23T08:25:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="aws-placement-portal" name="AWS Multi-AZ Deployment">
+    <mxGraphModel dx="1680" dy="1080" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1090" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Header -->
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;College Placement Portal: Multi-AZ AWS Deployment (ap-south-1)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#545B64&quot;&gt;Normal: 20 req/s &amp;nbsp;|&amp;nbsp; Peak: 200 req/s (09:00-09:30 IST) &amp;nbsp;|&amp;nbsp; Targets: p95 &amp;lt; 800 ms, HTTP 5xx &amp;lt; 1% (pre-load-test estimates) &amp;nbsp;|&amp;nbsp; Scheduled Scale-out: 08:50 IST (min=10 tasks)&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1620" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- External Clients & Edge (Left Column) -->
+        <mxCell id="ext_box" value="External / Edge" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#AAB7B8;dashed=1;verticalAlign=top;align=center;fontStyle=1;fontSize=12;fontColor=#545B64;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="30" y="76" width="210" height="874" as="geometry" />
+        </mxCell>
+
+        <mxCell id="users" value="Students / Clients&#xa;(Web / API Retries)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3E;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=1;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.users;" vertex="1" parent="ext_box">
+          <mxGeometry x="69" y="120" width="70" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="route53" value="Amazon Route 53&#xa;Alias A/AAAA Record&#xa;portal-api.example.edu" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;" vertex="1" parent="ext_box">
+          <mxGeometry x="70" y="300" width="68" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="acm" value="AWS ACM&#xa;TLS 1.3 / 1.2 Cert&#xa;(Attached to ALB)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.certificate_manager;" vertex="1" parent="ext_box">
+          <mxGeometry x="70" y="486" width="68" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="waf_note" value="&lt;b&gt;Optional Edge Control&lt;/b&gt;&lt;br&gt;AWS WAF on ALB for&lt;br&gt;rate-limiting abusive&lt;br&gt;retry loops / bots" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;dashed=1;fontSize=10;fontColor=#232F3E;align=center;" vertex="1" parent="ext_box">
+          <mxGeometry x="25" y="676" width="160" height="76" as="geometry" />
+        </mxCell>
+
+        <!-- AWS Cloud Container -->
+        <mxCell id="aws_cloud" value="AWS Cloud" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=34;fontColor=#232F3E;fontStyle=1;fontSize=13;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="1">
+          <mxGeometry x="270" y="76" width="1380" height="874" as="geometry" />
+        </mxCell>
+
+        <!-- AWS Region -->
+        <mxCell id="region" value="Region: ap-south-1 (Mumbai)" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_region;strokeColor=#00A4A6;fillColor=none;verticalAlign=top;align=left;spacingLeft=34;fontColor=#00A4A6;fontStyle=1;fontSize=12;dashed=1;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="aws_cloud">
+          <mxGeometry x="20" y="34" width="1340" height="820" as="geometry" />
+        </mxCell>
+
+        <!-- VPC Container -->
+        <mxCell id="vpc" value="Amazon VPC: 10.0.0.0/16  (DNS Hostnames &amp; Support Enabled)" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_vpc2;strokeColor=#8C4FFF;fillColor=none;verticalAlign=top;align=left;spacingLeft=34;fontColor=#8C4FFF;fontStyle=1;fontSize=12;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="region">
+          <mxGeometry x="20" y="38" width="1040" height="762" as="geometry" />
+        </mxCell>
+
+        <!-- Internet Gateway & S3 Gateway Endpoint inside VPC top row -->
+        <mxCell id="igw" value="Internet Gateway&#xa;igw-portal" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=8;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.internet_gateway;" vertex="1" parent="vpc">
+          <mxGeometry x="492" y="28" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="vpce_s3" value="S3 Gateway VPCE&#xa;vpce-s3 (Free)&#xa;ECR Layers Bypass NAT" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=8;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.endpoint;" vertex="1" parent="vpc">
+          <mxGeometry x="860" y="28" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <!-- Availability Zone A -->
+        <mxCell id="az_a" value="Availability Zone: ap-south-1a" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_availability_zone;strokeColor=#147EBA;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;fontStyle=1;fontSize=11;dashed=1;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="vpc">
+          <mxGeometry x="24" y="128" width="474" height="612" as="geometry" />
+        </mxCell>
+
+        <!-- Public Subnet A: NAT on LEFT, ALB on RIGHT (adjacent to center gap for clean Cross-Zone LB!) -->
+        <mxCell id="snet_pub_a" value="Public Subnet: snet-public-a (10.0.1.0/24)&#xa;RT: 0.0.0.0/0 → igw-portal" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_public_subnet;strokeColor=#7AA116;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#248814;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_a">
+          <mxGeometry x="16" y="34" width="442" height="156" as="geometry" />
+        </mxCell>
+
+        <mxCell id="nat_a" value="NAT GW A&#xa;nat-a (EIP-A)&#xa;AZ-a Egress" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=6;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;" vertex="1" parent="snet_pub_a">
+          <mxGeometry x="28" y="62" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="alb_a" value="ALB Node (AZ-a)&#xa;sg-alb: TCP 443/80&#xa;80 → 301 HTTPS" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=6;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elastic_load_balancing;" vertex="1" parent="snet_pub_a">
+          <mxGeometry x="358" y="62" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Private App Subnet A -->
+        <mxCell id="snet_app_a" value="Private App Subnet: snet-app-a (10.0.11.0/24)&#xa;RT: 0.0.0.0/0 → nat-a  |  S3 PL → vpce-s3" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#00A4A6;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_a">
+          <mxGeometry x="16" y="216" width="442" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sg_ecs_a" value="sg-ecs-api  (In: TCP 8080 from sg-alb only)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;dashed=1;verticalAlign=top;align=center;fontSize=9;fontStyle=1;fontColor=#DD344C;spacingTop=4;" vertex="1" parent="snet_app_a">
+          <mxGeometry x="26" y="48" width="390" height="122" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ecs_a" value="ECS Fargate Tasks (AZ-a)&#xa;1-8 tasks  |  0.5 vCPU, 1 GiB&#xa;Pool: max 10 conns/task&#xa;GET /health/ready (15 s)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.fargate;" vertex="1" parent="snet_app_a">
+          <mxGeometry x="116" y="84" width="56" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- Private Isolated DB Subnet A -->
+        <mxCell id="snet_db_a" value="Private Isolated DB Subnet: snet-db-a (10.0.21.0/24)&#xa;RT: Local 10.0.0.0/16 ONLY (no IGW / NAT)" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#3B48CC;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#3B48CC;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_a">
+          <mxGeometry x="16" y="432" width="442" height="162" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sg_rds_a" value="sg-rds-pg  (In: TCP 5432 from sg-ecs-api only | Out: None)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;dashed=1;verticalAlign=top;align=center;fontSize=9;fontStyle=1;fontColor=#DD344C;spacingTop=4;" vertex="1" parent="snet_db_a">
+          <mxGeometry x="26" y="46" width="390" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="rds_a" value="RDS PostgreSQL 16 (Primary)&#xa;db.m6g.large | gp3 100 GiB&#xa;TLS (rds.force_ssl=1) | KMS" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3B48CC;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;" vertex="1" parent="snet_db_a">
+          <mxGeometry x="116" y="74" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Availability Zone B -->
+        <mxCell id="az_b" value="Availability Zone: ap-south-1b" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_availability_zone;strokeColor=#147EBA;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;fontStyle=1;fontSize=11;dashed=1;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="vpc">
+          <mxGeometry x="542" y="128" width="474" height="612" as="geometry" />
+        </mxCell>
+
+        <!-- Public Subnet B: ALB on LEFT (adjacent to center gap!), NAT on RIGHT -->
+        <mxCell id="snet_pub_b" value="Public Subnet: snet-public-b (10.0.2.0/24)&#xa;RT: 0.0.0.0/0 → igw-portal" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_public_subnet;strokeColor=#7AA116;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#248814;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_b">
+          <mxGeometry x="16" y="34" width="442" height="156" as="geometry" />
+        </mxCell>
+
+        <mxCell id="alb_b" value="ALB Node (AZ-b)&#xa;sg-alb: TCP 443/80&#xa;Cross-Zone LB ON" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=6;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.elastic_load_balancing;" vertex="1" parent="snet_pub_b">
+          <mxGeometry x="28" y="62" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <mxCell id="nat_b" value="NAT GW B&#xa;nat-b (EIP-B)&#xa;AZ-b Egress" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;labelPosition=left;verticalLabelPosition=middle;align=right;verticalAlign=middle;spacingRight=6;html=1;fontSize=9;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;" vertex="1" parent="snet_pub_b">
+          <mxGeometry x="358" y="62" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Private App Subnet B -->
+        <mxCell id="snet_app_b" value="Private App Subnet: snet-app-b (10.0.12.0/24)&#xa;RT: 0.0.0.0/0 → nat-b  |  S3 PL → vpce-s3" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#00A4A6;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_b">
+          <mxGeometry x="16" y="216" width="442" height="190" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sg_ecs_b" value="sg-ecs-api  (In: TCP 8080 from sg-alb only)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;dashed=1;verticalAlign=top;align=center;fontSize=9;fontStyle=1;fontColor=#DD344C;spacingTop=4;" vertex="1" parent="snet_app_b">
+          <mxGeometry x="26" y="48" width="390" height="122" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ecs_b" value="ECS Fargate Tasks (AZ-b)&#xa;1-8 tasks  |  0.5 vCPU, 1 GiB&#xa;Pool: max 10 conns/task&#xa;GET /health/ready (15 s)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.fargate;" vertex="1" parent="snet_app_b">
+          <mxGeometry x="116" y="84" width="56" height="56" as="geometry" />
+        </mxCell>
+
+        <!-- Private Isolated DB Subnet B -->
+        <mxCell id="snet_db_b" value="Private Isolated DB Subnet: snet-db-b (10.0.22.0/24)&#xa;RT: Local 10.0.0.0/16 ONLY (no IGW / NAT)" style="shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_private_subnet;strokeColor=#3B48CC;fillColor=#FFFFFF;verticalAlign=top;align=left;spacingLeft=30;fontColor=#3B48CC;fontStyle=1;fontSize=10;container=1;collapsible=0;pointerEvents=0;html=1;" vertex="1" parent="az_b">
+          <mxGeometry x="16" y="432" width="442" height="162" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sg_rds_b" value="sg-rds-pg  (Standby inherits SG on failover)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;dashed=1;verticalAlign=top;align=center;fontSize=9;fontStyle=1;fontColor=#DD344C;spacingTop=4;" vertex="1" parent="snet_db_b">
+          <mxGeometry x="26" y="46" width="390" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="rds_b" value="RDS PostgreSQL 16 (Standby)&#xa;Multi-AZ Auto Failover&#xa;(60-120 s DNS Switch)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3B48CC;strokeColor=#ffffff;dashed=0;labelPosition=right;verticalLabelPosition=middle;align=left;verticalAlign=middle;spacingLeft=10;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;" vertex="1" parent="snet_db_b">
+          <mxGeometry x="116" y="74" width="54" height="54" as="geometry" />
+        </mxCell>
+
+        <!-- Regional AWS Managed Services Panel (inside Region, outside VPC) -->
+        <mxCell id="reg_svc" value="Regional AWS Services&#xa;(Outside VPC)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#AAB7B8;dashed=1;verticalAlign=top;align=center;fontStyle=1;fontSize=11;fontColor=#232F3E;spacingTop=6;" vertex="1" parent="region">
+          <mxGeometry x="1084" y="38" width="236" height="762" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ecr" value="Amazon ECR&#xa;Immutable Tags &amp; Scan" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.ecr;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="56" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s3_layers" value="Amazon S3 (ECR Layers)&#xa;Reached via vpce-s3" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#3F8624;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="166" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="secrets" value="Secrets Manager + KMS&#xa;DB Creds &amp; Rotation" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.secrets_manager;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="280" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cloudwatch" value="Amazon CloudWatch&#xa;Logs, Metrics &amp; Alarms&#xa;(30d Retention, No PII)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="396" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="xray" value="AWS X-Ray / ADOT&#xa;Distributed Tracing&#xa;(No PII in Spans)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.xray;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="518" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <mxCell id="iam" value="IAM Roles (Least Privilege)&#xa;ecsTaskExecutionRole&#xa;ecsTaskRole | OIDC Role" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.identity_and_access_management;" vertex="1" parent="reg_svc">
+          <mxGeometry x="92" y="640" width="52" height="52" as="geometry" />
+        </mxCell>
+
+        <!-- Primary Data & Request Flow Edges -->
+        <mxCell id="e_user_r53" value="1. DNS Lookup" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=1.5;fontSize=9;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="ext_box" source="users" target="route53">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_user_igw" value="2. HTTPS TCP/443  (HTTP 80 → 301)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="users" target="igw">
+          <mxGeometry x="-0.1" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="255" y="231" />
+              <mxPoint x="255" y="202" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_acm_alb" value="TLS Cert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#DD344C;strokeWidth=1.2;dashed=1;fontSize=9;fontColor=#DD344C;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.2;" edge="1" parent="1" source="acm" target="snet_pub_a">
+          <mxGeometry x="-0.15" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="255" y="596" />
+              <mxPoint x="255" y="341" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- IGW to both ALB nodes cleanly below IGW icon -->
+        <mxCell id="e_igw_alba" value="443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=1.8;fontSize=9;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="vpc" source="igw" target="alb_a">
+          <mxGeometry x="0.2" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="510" y="112" />
+              <mxPoint x="425" y="112" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_igw_albb" value="443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=1.8;fontSize=9;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="vpc" source="igw" target="alb_b">
+          <mxGeometry x="0.2" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="526" y="112" />
+              <mxPoint x="613" y="112" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Cross-Zone LB directly between ALB A and ALB B across center gap (ZERO crossing!) -->
+        <mxCell id="e_alb_cross" value="Cross-Zone LB" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#8C4FFF;strokeWidth=1.5;dashed=1;startArrow=classic;endArrow=classic;fontSize=9;fontStyle=1;fontColor=#8C4FFF;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="vpc" source="alb_a" target="alb_b">
+          <mxGeometry y="-16" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ALB to ECS Fargate -->
+        <mxCell id="e_alba_ecsa" value="3. HTTP 8080" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=1.8;fontSize=9;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.65;entryY=0;" edge="1" parent="az_a" source="alb_a" target="ecs_a">
+          <mxGeometry x="0.1" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="401" y="203" />
+              <mxPoint x="168" y="203" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_albb_ecsb" value="3. HTTP 8080" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#232F3E;strokeWidth=1.8;fontSize=9;fontColor=#232F3E;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.35;entryY=0;" edge="1" parent="az_b" source="alb_b" target="ecs_b">
+          <mxGeometry x="0.1" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="71" y="203" />
+              <mxPoint x="152" y="203" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- ECS A to RDS Primary -->
+        <mxCell id="e_ecsa_rdsa" value="4. PG TLS TCP/5432" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#3B48CC;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#3B48CC;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="az_a" source="ecs_a" target="rds_a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- ECS B cross-AZ to RDS Primary (routed cleanly down center gap into top-right of RDS icon!) -->
+        <mxCell id="e_ecsb_rdsa" value="4. PG TLS 5432&#xa;(Writer Endpoint)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#3B48CC;strokeWidth=1.8;fontSize=9;fontColor=#3B48CC;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;entryX=0.8;entryY=0;" edge="1" parent="vpc" source="ecs_b" target="rds_a">
+          <mxGeometry x="0.08" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="520" y="470" />
+              <mxPoint x="520" y="548" />
+              <mxPoint x="199" y="548" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- RDS Sync Replication (cleanly underneath both icons, zero text crossing!) -->
+        <mxCell id="e_rds_sync" value="Sync Multi-AZ Replication" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#3F8624;strokeWidth=1.8;dashed=1;fontSize=9;fontStyle=1;fontColor=#3F8624;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="vpc" source="rds_a" target="rds_b">
+          <mxGeometry y="-12" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="183" y="724" />
+              <mxPoint x="701" y="724" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Outbound NAT paths from ECS -->
+        <mxCell id="e_ecsa_nata" value="Egress 443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.4;dashed=1;fontSize=9;fontColor=#147EBA;labelBackgroundColor=#FFFFFF;exitX=0.25;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="az_a" source="ecs_a" target="nat_a">
+          <mxGeometry x="0.1" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="146" y="203" />
+              <mxPoint x="71" y="203" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="e_ecsb_natb" value="Egress 443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.4;dashed=1;fontSize=9;fontColor=#147EBA;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="az_b" source="ecs_b" target="nat_b">
+          <mxGeometry x="-0.05" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="174" y="203" />
+              <mxPoint x="401" y="203" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- VPCE to S3 ECR Layers -->
+        <mxCell id="e_vpce_s3" value="Private S3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#3F8624;strokeWidth=1.5;dashed=1;fontSize=9;fontColor=#3F8624;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="region" source="vpce_s3" target="s3_layers">
+          <mxGeometry x="-0.45" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1072" y="92" />
+              <mxPoint x="1072" y="230" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- NAT GW B to Regional AWS Services bus -->
+        <mxCell id="e_natb_secrets" value="443" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.3;dashed=1;fontSize=9;fontColor=#147EBA;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="region" source="nat_b" target="secrets">
+          <mxGeometry x="-0.3" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="289" />
+              <mxPoint x="1050" y="344" />
+            </Array>
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_natb_ecr" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.3;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="region" source="nat_b" target="ecr">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="289" />
+              <mxPoint x="1050" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_natb_cw" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.3;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="region" source="nat_b" target="cloudwatch">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="289" />
+              <mxPoint x="1050" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_natb_xray" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#147EBA;strokeWidth=1.3;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="region" source="nat_b" target="xray">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1050" y="289" />
+              <mxPoint x="1050" y="582" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Legend & Capacity Bar -->
+        <mxCell id="legend" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#AAB7B8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="968" width="1620" height="94" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_title" value="&lt;b&gt;Legend &amp;amp; Key Operational Parameters&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="48" y="976" width="320" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_line1" value="" style="endArrow=classic;html=1;strokeColor=#232F3E;strokeWidth=2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="1014" as="sourcePoint" />
+            <mxPoint x="98" y="1014" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg_txt1" value="Primary request flow (HTTPS 443 / HTTP 8080)" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="106" y="1004" width="265" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_line2" value="" style="endArrow=classic;html=1;strokeColor=#3B48CC;strokeWidth=2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="1038" as="sourcePoint" />
+            <mxPoint x="98" y="1038" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg_txt2" value="PostgreSQL TLS 5432 (sslmode=verify-full)" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="106" y="1028" width="265" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_line3" value="" style="endArrow=classic;html=1;strokeColor=#147EBA;strokeWidth=1.4;dashed=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="394" y="1014" as="sourcePoint" />
+            <mxPoint x="444" y="1014" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg_txt3" value="Outbound control-plane egress via per-AZ NAT GW" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="452" y="1004" width="280" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_line4" value="" style="endArrow=classic;html=1;strokeColor=#3F8624;strokeWidth=1.6;dashed=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="394" y="1038" as="sourcePoint" />
+            <mxPoint x="444" y="1038" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg_txt4" value="Sync Multi-AZ DB replication / free S3 Gateway VPCE" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="452" y="1028" width="280" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_sg" value="" style="rounded=0;fillColor=#FFFFFF;strokeColor=#DD344C;strokeWidth=1.5;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="758" y="1006" width="38" height="16" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_txt5" value="Stateful Security Group boundary" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="804" y="1004" width="210" height="20" as="geometry" />
+        </mxCell>
+
+        <mxCell id="leg_cap" value="&lt;b&gt;Scaling &amp;amp; Cost Trade-off Note:&lt;/b&gt; Hybrid ECS scaling: min=2 baseline, scheduled min=10 at 08:50 IST (09:45 scale-back), max=16 tasks (≤160 DB conns).&lt;br&gt;Target tracking: ALBRequestCountPerTarget=1,200/min &amp;amp; CPU=55%. Dual NAT GWs (~$82/mo est.) chosen for true 2-AZ isolation over single NAT (~$41/mo, AZ-a SPOF)." style="text;html=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#232F3E;" vertex="1" parent="1">
+          <mxGeometry x="758" y="1026" width="870" height="28" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

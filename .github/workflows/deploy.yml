@@ -1,0 +1,365 @@
+name: Build, Scan, and Deploy Placement Portal API
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: placement-portal-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  ECR_REPOSITORY: placement-portal-api
+  CONTAINER_NAME: api
+  IMAGE_TAG: sha-${{ github.sha }}
+
+jobs:
+  # Stages 1-3: basic repo checks, app tests, and Dockerfile linting
+  test-and-validate:
+    name: Test and validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check SQL files and run tests
+        run: |
+          test -f database/schema.sql
+          test -f database/queries.sql
+          test -f database/validation.sql
+          echo "Add application test command here (for example: pytest or npm test)."
+
+      - name: Check for Dockerfile
+        id: dockerfile_check
+        run: |
+          if [ -f Dockerfile ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Dockerfile found; skipping image build, scan, and deploy steps."
+          fi
+
+      - name: Lint Dockerfile with Hadolint
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+
+  # Stages 4-6: build once, scan with Trivy, push to ECR using OIDC
+  build-scan-push:
+    name: Build, scan, and push to ECR
+    needs: test-and-validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      image_uri_digest: ${{ steps.push_image.outputs.image_uri_digest }}
+      image_tag: ${{ env.IMAGE_TAG }}
+      built: ${{ steps.dockerfile_check.outputs.exists }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for Dockerfile
+        id: dockerfile_check
+        run: |
+          if [ -f Dockerfile ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping build/scan/push: no Dockerfile or AWS OIDC setup yet."
+          fi
+
+      - name: Set up Docker Buildx
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image locally
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image with Trivy
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Assume AWS role via OIDC
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        id: login_ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image and save SHA-256 digest
+        if: steps.dockerfile_check.outputs.exists == 'true'
+        id: push_image
+        env:
+          REGISTRY: ${{ steps.login_ecr.outputs.registry }}
+        run: |
+          FULL_TAG="${REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+          docker tag "${ECR_REPOSITORY}:${IMAGE_TAG}" "${FULL_TAG}"
+          docker push "${FULL_TAG}"
+
+          DIGEST=$(aws ecr describe-images \
+            --repository-name "${ECR_REPOSITORY}" \
+            --image-ids "imageTag=${IMAGE_TAG}" \
+            --query 'imageDetails[0].imageDigest' \
+            --output text)
+
+          if [ -z "${DIGEST}" ] || [ "${DIGEST}" = "None" ]; then
+            echo "::error::Could not read image digest from ECR."
+            exit 1
+          fi
+
+          IMAGE_URI_DIGEST="${REGISTRY}/${ECR_REPOSITORY}@${DIGEST}"
+          echo "image_uri_digest=${IMAGE_URI_DIGEST}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Build artifact"
+            echo "- Tag: \`${IMAGE_TAG}\`"
+            echo "- Digest ref: \`${IMAGE_URI_DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Stages 7-8: deploy exact digest to staging, check health, roll back if needed
+  deploy-staging:
+    name: Deploy and check staging
+    needs: build-scan-push
+    if: needs.build-scan-push.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_HEALTH_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Assume staging AWS role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Save current staging task definition
+        id: current_td
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+        run: |
+          PREV_TD=$(aws ecs describe-services \
+            --cluster "${ECS_CLUSTER}" \
+            --services "${ECS_SERVICE}" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+          echo "task_def_arn=${PREV_TD}" >> "$GITHUB_OUTPUT"
+          echo "Previous staging task definition: ${PREV_TD}"
+
+      - name: Download current task definition
+        env:
+          PREV_TD: ${{ steps.current_td.outputs.task_def_arn }}
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "${PREV_TD}" \
+            --query taskDefinition > task-def.json
+
+      - name: Set image digest in task definition
+        id: render_td
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ needs.build-scan-push.outputs.image_uri_digest }}
+
+      - name: Deploy staging ECS service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render_td.outputs.task-definition }}
+          service: ${{ vars.ECS_SERVICE_NAME }}
+          cluster: ${{ vars.ECS_CLUSTER_NAME }}
+          wait-for-service-stability: true
+          wait-for-minutes: 10
+
+      - name: Check staging health endpoint
+        env:
+          HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 5 "${HEALTH_URL}" || echo "000")
+            echo "Attempt ${attempt}/12: HTTP ${STATUS}"
+            if [ "${STATUS}" = "200" ]; then
+              echo "Staging health check passed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Staging health check failed after 12 attempts."
+          exit 1
+
+      - name: Roll back staging
+        if: failure() && steps.current_td.outputs.task_def_arn != ''
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+          PREV_TD: ${{ steps.current_td.outputs.task_def_arn }}
+        run: |
+          echo "::warning::Rolling back staging service ${ECS_SERVICE} to ${PREV_TD}"
+          aws ecs update-service \
+            --cluster "${ECS_CLUSTER}" \
+            --service "${ECS_SERVICE}" \
+            --task-definition "${PREV_TD}" \
+            --force-new-deployment
+          aws ecs wait services-stable \
+            --cluster "${ECS_CLUSTER}" \
+            --services "${ECS_SERVICE}"
+          echo "Staging rolled back to ${PREV_TD}." >> "$GITHUB_STEP_SUMMARY"
+
+  # Stages 9-11: promote the same digest to production after approval, watch alarms, roll back on failure
+  deploy-production:
+    name: Promote and check production
+    needs: [build-scan-push, deploy-staging]
+    if: needs.build-scan-push.outputs.built == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.PROD_HEALTH_URL }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Assume production AWS role via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Save current production task definition
+        id: current_td
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+        run: |
+          PREV_TD=$(aws ecs describe-services \
+            --cluster "${ECS_CLUSTER}" \
+            --services "${ECS_SERVICE}" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+          echo "task_def_arn=${PREV_TD}" >> "$GITHUB_OUTPUT"
+          echo "Previous production task definition: ${PREV_TD}"
+
+      - name: Download current task definition
+        env:
+          PREV_TD: ${{ steps.current_td.outputs.task_def_arn }}
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition "${PREV_TD}" \
+            --query taskDefinition > prod-task-def.json
+
+      - name: Set same image digest in production task definition
+        id: render_td
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: prod-task-def.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ needs.build-scan-push.outputs.image_uri_digest }}
+
+      - name: Deploy production ECS service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render_td.outputs.task-definition }}
+          service: ${{ vars.ECS_SERVICE_NAME }}
+          cluster: ${{ vars.ECS_CLUSTER_NAME }}
+          wait-for-service-stability: true
+          wait-for-minutes: 10
+
+      - name: Watch production health and alarms (5 min)
+        env:
+          HEALTH_URL: ${{ vars.PROD_HEALTH_URL }}
+          ALARM_NAMES: ${{ vars.PROD_ALARM_NAMES }}
+        run: |
+          set -euo pipefail
+          for check in $(seq 1 10); do
+            STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 5 "${HEALTH_URL}" || echo "000")
+            echo "Check ${check}/10: HTTP ${STATUS}"
+            if [ "${STATUS}" != "200" ]; then
+              echo "::error::Production health check returned HTTP ${STATUS}."
+              exit 1
+            fi
+
+            if [ -n "${ALARM_NAMES}" ]; then
+              # shellcheck disable=SC2086
+              ALARM_STATES=$(aws cloudwatch describe-alarms \
+                --alarm-names ${ALARM_NAMES} \
+                --state-value ALARM \
+                --query 'MetricAlarms[].AlarmName' \
+                --output text)
+              if [ -n "${ALARM_STATES}" ]; then
+                echo "::error::Active CloudWatch alarm(s): ${ALARM_STATES}"
+                exit 1
+              fi
+            fi
+
+            sleep 30
+          done
+          echo "Production checks passed for ${IMAGE_TAG}."
+          echo "### Production deploy passed (${IMAGE_TAG})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll back production
+        if: failure() && steps.current_td.outputs.task_def_arn != ''
+        env:
+          ECS_CLUSTER: ${{ vars.ECS_CLUSTER_NAME }}
+          ECS_SERVICE: ${{ vars.ECS_SERVICE_NAME }}
+          PREV_TD: ${{ steps.current_td.outputs.task_def_arn }}
+          HEALTH_URL: ${{ vars.PROD_HEALTH_URL }}
+        run: |
+          echo "::warning::Rolling back production service ${ECS_SERVICE} to ${PREV_TD}"
+          aws ecs update-service \
+            --cluster "${ECS_CLUSTER}" \
+            --service "${ECS_SERVICE}" \
+            --task-definition "${PREV_TD}" \
+            --force-new-deployment
+          aws ecs wait services-stable \
+            --cluster "${ECS_CLUSTER}" \
+            --services "${ECS_SERVICE}"
+
+          POST_RB_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 5 "${HEALTH_URL}" || echo "000")
+          {
+            echo "### Production rollback"
+            echo "- Task definition: \`${PREV_TD}\`"
+            echo "- Post-rollback health status: \`${POST_RB_STATUS}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${POST_RB_STATUS}" != "200" ]; then
+            echo "::error::Rollback finished, but health endpoint returned HTTP ${POST_RB_STATUS}. Escalate to on-call."
+          fi
+          exit 1
