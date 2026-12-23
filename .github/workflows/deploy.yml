@@ -32,9 +32,9 @@ jobs:
 
       - name: Check SQL files and run tests
         run: |
-          test -f database/schema.sql
-          test -f database/queries.sql
-          test -f database/validation.sql
+          test -f task-1/database/schema.sql
+          test -f task-1/database/queries.sql
+          test -f task-1/database/validation.sql
           echo "Add application test command here (for example: pytest or npm test)."
 
       - name: Check for Dockerfile
