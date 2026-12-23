@@ -70,20 +70,22 @@ Target SLO: oldest message age under `120 s`. Partner API limit: `50 req/s` (abo
 Remove the `SendMessage` call inside the `429` catch block. Never delete/acknowledge a failed message and push a copy back to the queue; that creates a new `MessageId`, resets `ApproximateReceiveCount` to `1`, and hides failures from SQS redrive and Lambda error alarms.
 
 ### Outbound rate limiter (real RPS control)
-Use a shared token-bucket or sliding-window rate limiter outside individual Lambda instances, targeting **`35-40 req/s`** (leaving `10-15 req/s` headroom under the `50 req/s` partner limit):
+Use a shared token-bucket or sliding-window rate limiter outside individual Lambda instances, starting with **`35-40 req/s` as an initial configurable target** (not a verified optimal rate; leaves `10-15 req/s` headroom under the `50 req/s` partner limit and should be tuned using live `429` and latency metrics):
 - Implementation options (pick one based on existing stack; neither is confirmed present today): ElastiCache Redis Lua token bucket (preferred for low latency) or DynamoDB conditional atomic counter / lease table.
-- If a worker cannot acquire a token within a short wait (for example, `50-100 ms`), do **not** call the partner API; delay the original SQS message using `ChangeMessageVisibility` with jitter and report it as a partial batch failure (or skip deleting it via `ReportBatchItemFailures`).
+- Every outbound partner call must pass through this limiter before hitting the partner API. If a worker cannot acquire a token within a short wait (for example, `50-100 ms`), do **not** call the partner API; delay the original SQS message using `ChangeMessageVisibility` with jitter and report it in `batchItemFailures`.
 - Keep Lambda reserved concurrency as a **secondary** safeguard against runaway scaling, not as the rate limiter.
 
 ### Classification of responses
 
-| Outcome | Action on original SQS message | DLQ behavior |
+SQS does **not** automatically route individual messages based on Lambda error type. SQS's native redrive policy only moves a message to the DLQ after `ApproximateReceiveCount` exceeds `maxReceiveCount`. Any early quarantine for non-retryable errors must be coded explicitly in the handler.
+
+| Outcome | Action on original SQS message | DLQ / quarantine behavior |
 |---|---|---|
-| `2xx` success | Record `SENT` in idempotency store; allow SQS delete | Not sent to DLQ |
-| `429` throttle | Do **not** call `SendMessage`. Set delayed retry via `ChangeMessageVisibility` and return message ID in `batchItemFailures` | Moves to DLQ once `maxReceiveCount` is reached |
-| `5xx` or network/connect timeout | Same delayed retry path; keep outbound HTTP timeout well below Lambda and SQS visibility timeouts | Moves to DLQ once `maxReceiveCount` is reached |
-| Non-retryable `4xx` (e.g., `400`, `401`, `403`, `422` payload error) | Do not retry indefinitely; log structured error code (no PII) and route directly to DLQ or alert for `401/403` auth breakage | Immediate DLQ (or pause queue on systemic `401/403`) |
-| Poison / unparseable message | Skip retry and route to DLQ for inspection | Immediate DLQ |
+| `2xx` success | Record `SENT` in idempotency store; allow SQS delete (omit from `batchItemFailures`) | Not sent to DLQ |
+| `429` throttle | Do **not** call `SendMessage`. Set delayed retry via `ChangeMessageVisibility` and return message ID in `batchItemFailures` | Moves to DLQ automatically once `maxReceiveCount` is reached |
+| `5xx` or network/connect timeout | Same delayed retry path; keep outbound HTTP timeout well below Lambda and SQS visibility timeouts | Moves to DLQ automatically once `maxReceiveCount` is reached |
+| Non-retryable `4xx` (e.g., `400`, `422` payload error) or auth failure (`401`/`403`) | Explicitly publish the message plus failure metadata (`error_code`, `http_status`, `notification_id`, `failed_at`, no PII) to a quarantine/DLQ with `SendMessage`. **Only after `SendMessage` succeeds**, omit the original message ID from `batchItemFailures` so SQS deletes it. If `SendMessage` fails, include the original message ID in `batchItemFailures` so it is not lost. | Explicitly quarantined immediately (for systemic `401`/`403`, also alert and pause consumption rather than draining valid messages into quarantine) |
+| Poison / unparseable message | Same explicit write-then-acknowledge flow: write raw payload reference and parse error to quarantine/DLQ, verify `SendMessage` succeeded, then let SQS delete the original | Explicitly quarantined immediately for inspection |
 
 ### Partial batch failures (`ReportBatchItemFailures`)
 Enable `FunctionResponseTypes: ["ReportBatchItemFailures"]` on the SQS event source mapping (verify current setting first; unverified today).
@@ -111,14 +113,16 @@ On each retryable failure (`429`, `5xx`, timeout), compute the delay explicitly 
 
 ## 8. Persistent idempotency and duplicate prevention
 
-Because SQS Standard provides at-least-once delivery and timeouts can leave partner outcomes ambiguous, use a persistent store keyed by the logical `notification_id` (for example, a DynamoDB table with conditional writes; unverified if one already exists):
+Because SQS Standard provides at-least-once delivery, use a persistent store keyed by the logical `notification_id` (for example, a DynamoDB table with conditional writes; unverified if one already exists):
 
 - **Before calling the partner:** run a conditional write (`attribute_not_exists(notification_id)` or lease expired) setting `status = IN_PROGRESS`, `lease_until = now + short_lease`, and `attempt_count`.
   - If `status == SENT`: skip the partner call and mark the SQS message as succeeded (delete).
   - If `status == IN_PROGRESS` and lease is still active: defer briefly (do not double-send).
 - **On partner `2xx`:** update `status = SENT`, `sent_at`, and partner confirmation ID (if returned), with a TTL covering the maximum replay/redrive window (for example, `7-30 days`, matching business requirements).
-- **On confirmed `429` or pre-send refusal:** release/clear the `IN_PROGRESS` lease so the scheduled retry can proceed cleanly.
-- **On timeout / dropped connection:** leave the outcome guarded carefully; pass an idempotency key header to the partner **only if the partner API supports it**, otherwise flag ambiguous timeouts for reconciliation before re-sending.
+- **On confirmed `429` or pre-send rate-limit refusal:** release/clear the `IN_PROGRESS` lease so the scheduled retry can proceed cleanly.
+- **Limit on ambiguous timeouts (important):** a local idempotency store **cannot** guarantee exactly-once external delivery when a partner request times out after bytes leave the worker, because the partner may have processed the notification without returning a response. Handle that gap in one of two ways:
+  1. **Partner-side idempotency (preferred if supported):** send a stable `Idempotency-Key` (for example, `notification_id`) on every attempt so the partner deduplicates retries safely.
+  2. **Reconciliation (if partner has no idempotency key):** mark the local record `UNKNOWN_OUTCOME` instead of blindly resending, then check the partner's status/lookup endpoint or reconcile delivery logs before replaying or moving the message to quarantine/DLQ for review.
 
 *(Keep personal recipient details out of idempotency records and logs; store only opaque IDs and delivery status.)*
 
@@ -161,7 +165,7 @@ Declare the incident recovered only after **all** conditions hold continuously f
 
 - `ApproximateAgeOfOldestMessage` stays **below `120 s`** and trends down to baseline (~`8-30 s`).
 - `Sent/s` matches or exceeds `Incoming/s` with no growing visible backlog.
-- `Partner 429/s` stays **near `0`** (below `1%` of attempted calls) and total outbound calls remain capped at `<= 40 req/s`.
+- `Partner 429/s` stays **near `0`** (below `1%` of attempted calls) and total outbound calls stay within the configured limiter target (initially `<= 40 req/s`, adjusted once tested).
 - Zero unapproved immediate `SendMessage` re-enqueues appear in logs or metrics for the same `notification_id`.
 - DLQ message count stops growing (`+0` new messages over 15 minutes); existing `61` messages are inspected and either replayed cleanly or tracked with documented disposition.
 - Verify no duplicate deliveries were recorded in the idempotency store (and reconcile any ambiguous timeout records).

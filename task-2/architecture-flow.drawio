@@ -100,11 +100,11 @@
           <mxGeometry x="660" y="519" width="58" height="58" as="geometry" />
         </mxCell>
 
-        <mxCell id="new_limiter" value="&lt;b&gt;Shared Outbound Rate Limiter&lt;/b&gt;&lt;br&gt;Global token bucket: 35-40 req/s&lt;br&gt;(10-15 req/s headroom below 50)&lt;br&gt;[Assumption: Redis or DynamoDB]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E8449;strokeWidth=1.8;fontSize=10;fontColor=#1E8449;" vertex="1" parent="1">
-          <mxGeometry x="860" y="420" width="230" height="72" as="geometry" />
+        <mxCell id="new_limiter" value="&lt;b&gt;Shared Outbound Rate Limiter&lt;/b&gt;&lt;br&gt;Token bucket: 35-40 req/s (initial target)&lt;br&gt;Not yet verified; tune from live 429s&lt;br&gt;[Assumption: Redis or DynamoDB]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E8449;strokeWidth=1.8;fontSize=10;fontColor=#1E8449;" vertex="1" parent="1">
+          <mxGeometry x="816" y="512" width="234" height="72" as="geometry" />
         </mxCell>
 
-        <mxCell id="new_partner" value="&lt;b&gt;Partner API (External)&lt;/b&gt;&lt;br&gt;Limit: 50 req/s&lt;br&gt;Paced &amp;lt;= 40 req/s outbound&lt;br&gt;[Assumption: Retry-After optional]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E8449;strokeWidth=1.8;fontSize=10;fontColor=#1E8449;" vertex="1" parent="1">
+        <mxCell id="new_partner" value="&lt;b&gt;Partner API (External)&lt;/b&gt;&lt;br&gt;Limit: 50 req/s&lt;br&gt;Gated by limiter target (35-40/s)&lt;br&gt;[Assumption: Retry-After optional]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1E8449;strokeWidth=1.8;fontSize=10;fontColor=#1E8449;" vertex="1" parent="1">
           <mxGeometry x="1120" y="512" width="200" height="72" as="geometry" />
         </mxCell>
 
@@ -116,7 +116,7 @@
           <mxGeometry x="256" y="698" width="250" height="96" as="geometry" />
         </mxCell>
 
-        <mxCell id="new_dlq" value="Dead-Letter Queue (DLQ)&#xa;Inspect before replay!&#xa;1) maxReceiveCount hit&#xa;2) 4xx / poison payloads" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sqs;" vertex="1" parent="1">
+        <mxCell id="new_dlq" value="Quarantine / DLQ (SQS)&#xa;Inspect before replay!&#xa;1) Explicit write on 4xx/poison&#xa;2) Redrive on maxReceiveCount" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#E7157B;strokeColor=#ffffff;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sqs;" vertex="1" parent="1">
           <mxGeometry x="960" y="714" width="58" height="58" as="geometry" />
         </mxCell>
 
@@ -137,16 +137,12 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ne3" value="1. Acquire token" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E8449;strokeWidth=1.6;dashed=1;startArrow=classic;endArrow=classic;fontSize=9;fontColor=#1E8449;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.15;entryX=0;entryY=0.5;" edge="1" parent="1" source="new_lambda" target="new_limiter">
-          <mxGeometry x="0.15" relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="780" y="528" />
-              <mxPoint x="780" y="456" />
-            </Array>
+        <mxCell id="ne3" value="1. Via limiter" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E8449;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#1E8449;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="new_lambda" target="new_limiter">
+          <mxGeometry y="-12" relative="1" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="ne4" value="2. Call &amp;lt;= 40 req/s" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E8449;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#1E8449;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="new_lambda" target="new_partner">
+        <mxCell id="ne4" value="2. Allowed" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E8449;strokeWidth=2;fontSize=9;fontStyle=1;fontColor=#1E8449;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="new_limiter" target="new_partner">
           <mxGeometry y="-12" relative="1" as="geometry">
             <mxPoint as="offset" />
           </mxGeometry>
@@ -166,12 +162,11 @@
         <mxCell id="ne7" value="Delayed visibility&#xa;(same message)" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E8449;strokeWidth=1.8;dashed=1;fontSize=9;fontColor=#1E8449;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="new_retry" target="new_sqs">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="ne8" value="4xx / poison payload&#xa;or maxReceiveCount hit" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#C0392B;strokeWidth=1.6;fontSize=9;fontColor=#C0392B;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.82;entryX=0.5;entryY=0;" edge="1" parent="1" source="new_lambda" target="new_dlq">
-          <mxGeometry x="0.18" relative="1" as="geometry">
+        <mxCell id="ne8" value="Explicit SendMessage on 4xx/poison&#xa;(then ack original) OR maxReceiveCount" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#C0392B;strokeWidth=1.6;fontSize=9;fontColor=#C0392B;labelBackgroundColor=#FFFFFF;exitX=0.85;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="new_lambda" target="new_dlq">
+          <mxGeometry x="0.1" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="780" y="567" />
-              <mxPoint x="780" y="616" />
-              <mxPoint x="989" y="616" />
+              <mxPoint x="709" y="624" />
+              <mxPoint x="989" y="624" />
             </Array>
             <mxPoint as="offset" />
           </mxGeometry>
